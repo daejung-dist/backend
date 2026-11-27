@@ -5,9 +5,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import shop.daejung.daejungdistbackend.modules.hongge.domain.Hongge;
 import shop.daejung.daejungdistbackend.modules.hongge.dto.HonggeResponse;
 import shop.daejung.daejungdistbackend.modules.hongge.repository.HonggeRepository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Service
@@ -26,6 +28,15 @@ public class HonggeService {
         return honggeRepository.findAllByOrderByIdAsc().stream()
                 .map(HonggeResponse::from)
                 .toList();
+    }
+
+    // 주문에서 가격과 재고를 DB 기준으로 다시 확인하려고 엔티티를 그대로 넘긴다. 하나라도 없으면 실패한다
+    public List<Hongge> getHonggesForOrder(Collection<Long> ids) {
+        List<Hongge> hongges = honggeRepository.findAllById(ids);
+        if (hongges.size() != ids.size()) {
+            throw notFound();
+        }
+        return hongges;
     }
 
 //    재고

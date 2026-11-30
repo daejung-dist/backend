@@ -5,9 +5,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import shop.daejung.daejungdistbackend.modules.hongge.domain.Hongge;
 import shop.daejung.daejungdistbackend.modules.hongge.dto.HonggeResponse;
 import shop.daejung.daejungdistbackend.modules.hongge.repository.HonggeRepository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Service
@@ -26,6 +28,15 @@ public class HonggeService {
         return honggeRepository.findAllByOrderByIdAsc().stream()
                 .map(HonggeResponse::from)
                 .toList();
+    }
+
+    // 주문에서 가격과 재고를 DB 기준으로 다시 확인하려고 엔티티를 그대로 넘긴다. 하나라도 없으면 실패한다
+    public List<Hongge> getHonggesForOrder(Collection<Long> ids) {
+        List<Hongge> hongges = honggeRepository.findAllById(ids);
+        if (hongges.size() != ids.size()) {
+            throw notFound();
+        }
+        return hongges;
     }
 
 //    재고
@@ -49,6 +60,13 @@ public class HonggeService {
         if (honggeRepository.increaseQuantity(id, amount) == 0) {
             throw notFound();
         }
+    }
+
+    // 주문 취소로 재고를 되돌릴 때 쓴다. 그 사이 상품이 삭제됐으면 되돌릴 대상이 없으므로 취소는 그대로 진행한다
+    @Transactional
+    public void restoreStock(Long id, int amount) {
+        checkAmount(amount);
+        honggeRepository.increaseQuantity(id, amount);
     }
 
     // 음수가 들어오면 차감이 오히려 재고를 늘리게 되므로 막는다

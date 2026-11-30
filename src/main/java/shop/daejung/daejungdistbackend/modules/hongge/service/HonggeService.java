@@ -62,6 +62,13 @@ public class HonggeService {
         }
     }
 
+    // 주문 취소로 재고를 되돌릴 때 쓴다. 그 사이 상품이 삭제됐으면 되돌릴 대상이 없으므로 취소는 그대로 진행한다
+    @Transactional
+    public void restoreStock(Long id, int amount) {
+        checkAmount(amount);
+        honggeRepository.increaseQuantity(id, amount);
+    }
+
     // 음수가 들어오면 차감이 오히려 재고를 늘리게 되므로 막는다
     private void checkAmount(int amount) {
         if (amount <= 0) {

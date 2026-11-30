@@ -61,6 +61,9 @@ MAIL_PASSWORD=change_me
 DEPOSIT_BANK_NAME=change_me
 DEPOSIT_ACCOUNT_NUMBER=change_me
 DEPOSIT_ACCOUNT_HOLDER=change_me
+
+# 환불 계좌번호 암호화 키. `openssl rand -base64 32`로 만들고, 한 번 정하면 바꾸지 않는다
+DATA_ENCRYPTION_KEY=change_me
 ```
 
 ### 2. 실행

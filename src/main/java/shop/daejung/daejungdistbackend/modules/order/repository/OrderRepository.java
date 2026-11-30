@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import shop.daejung.daejungdistbackend.modules.order.domain.Order;
 import shop.daejung.daejungdistbackend.modules.order.domain.OrderStatus;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                    or o.shippingInfo.recipientName like concat('%', :keyword, '%') escape '!')
             """)
     Page<Order> search(@Param("status") OrderStatus status, @Param("keyword") String keyword, Pageable pageable);
+
+    // 입금 기한이 지난 입금 대기 주문의 ID. 한 번에 너무 많이 잡지 않도록 개수를 제한해 가져온다
+    @Query("""
+            select o.id from Order o
+            where o.status = :status and o.depositDeadline < :now
+            order by o.depositDeadline
+            """)
+    List<Long> findIdsByStatusAndDepositDeadlineBefore(
+            @Param("status") OrderStatus status, @Param("now") LocalDateTime now, Pageable pageable);
 
     boolean existsByOrderNumber(String orderNumber);
 

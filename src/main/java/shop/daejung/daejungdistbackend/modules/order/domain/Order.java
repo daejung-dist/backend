@@ -26,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Entity
@@ -182,6 +183,22 @@ public class Order {
             throw cannotChange();
         }
         cancel(CancelReason.ADMIN, now);
+    }
+
+    // 입금 기한이 지나도록 입금되지 않은 주문을 스케줄러가 취소한다. 입금 전이라 재고는 건드릴 필요가 없다
+    public void expireDeposit(LocalDateTime now) {
+        requireStatus(OrderStatus.PENDING_DEPOSIT);
+        if (!now.isAfter(depositDeadline)) {
+            throw cannotChange();
+        }
+        cancel(CancelReason.DEPOSIT_EXPIRED, now);
+    }
+
+    // 재고를 바꿀 때는 상품 ID 순서로 처리한다. 주문마다 순서가 다르면 동시에 처리할 때 DB 행 잠금이 엇갈려 데드락이 날 수 있다
+    public List<OrderItem> getItemsInStockLockOrder() {
+        return items.stream()
+                .sorted(Comparator.comparing(OrderItem::getHonggeId))
+                .toList();
     }
 
     // 입금 확인 전에는 재고를 빼지 않으므로, 취소할 때 재고를 되돌려야 하는지 호출하는 쪽이 판단하게 한다

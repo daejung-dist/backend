@@ -3,7 +3,10 @@ package shop.daejung.daejungdistbackend.modules.order;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,8 +25,11 @@ import shop.daejung.daejungdistbackend.modules.user.domain.Role;
 import shop.daejung.daejungdistbackend.modules.user.domain.User;
 import shop.daejung.daejungdistbackend.modules.user.repository.UserRepository;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -57,6 +63,9 @@ class OrderIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Value("${jwt.secret}")
+    private String jwtSecret;
 
     private MockMvc mockMvc;
     private User user;
@@ -177,6 +186,36 @@ class OrderIntegrationTest {
         assertThat(orderRepository.findByOrderNumber(orderNumber).orElseThrow().getStatus())
                 .isEqualTo(OrderStatus.PENDING_DEPOSIT);
         assertThat(honggeRepository.findById(hongge.getId()).orElseThrow().getQuantity()).isEqualTo(10);
+    }
+
+    @Test
+    void forgedAdminRoleInTokenIsNotTrusted() throws Exception {
+        // 1) 토큰 내용의 role만 ADMIN으로 고치고 서명은 그대로 두면 서명 검증에서 걸려 인증 자체가 안 된다
+        String[] parts = jwtTokenProvider.generateAccessToken(user).split("\\.");
+        String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8)
+                .replace("\"role\":\"USER\"", "\"role\":\"ADMIN\"");
+        assertThat(payload).contains("\"role\":\"ADMIN\"");
+        String tampered = parts[0] + "." + Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + "." + parts[2];
+
+        mockMvc.perform(get("/api/v1/admin/orders")
+                        .header("Authorization", "Bearer " + tampered))
+                .andExpect(status().isUnauthorized());
+
+        // 2) 서명 키가 새어 role=ADMIN으로 제대로 서명해도, 권한은 DB의 회원 역할로 정하므로 막힌다
+        String signedWithAdminRole = Jwts.builder()
+                .subject(user.getEmail())
+                .claim("userId", user.getId())
+                .claim("role", "ADMIN")
+                .claim("tokenType", "ACCESS")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+
+        mockMvc.perform(get("/api/v1/admin/orders")
+                        .header("Authorization", "Bearer " + signedWithAdminRole))
+                .andExpect(status().isForbidden());
     }
 
     private String createOrder() throws Exception {

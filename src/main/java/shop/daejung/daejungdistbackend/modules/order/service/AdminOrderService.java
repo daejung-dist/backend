@@ -50,7 +50,7 @@ public class AdminOrderService {
     public AdminOrderDetailResponse confirmDeposit(String adminEmail, String orderNumber) {
         Order order = findOrder(orderNumber);
         order.confirmDeposit(LocalDateTime.now());
-        order.getItems().forEach(item -> honggeService.decreaseStock(item.getHonggeId(), item.getQuantity()));
+        order.getItemsInStockLockOrder().forEach(item -> honggeService.decreaseStock(item.getHonggeId(), item.getQuantity()));
         logAction(adminEmail, "입금 확인", order);
         return toDetail(order);
     }
@@ -86,7 +86,7 @@ public class AdminOrderService {
         boolean stockDeducted = order.isStockDeducted();
         order.cancelByAdmin(LocalDateTime.now());
         if (stockDeducted) {
-            order.getItems().forEach(item -> honggeService.restoreStock(item.getHonggeId(), item.getQuantity()));
+            order.getItemsInStockLockOrder().forEach(item -> honggeService.restoreStock(item.getHonggeId(), item.getQuantity()));
         }
         logAction(adminEmail, "관리자 취소", order);
         return toDetail(order);

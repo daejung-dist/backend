@@ -92,7 +92,7 @@ public class OrderService {
         order.cancelByCustomer(toRefundAccount(request), LocalDateTime.now());
 
         if (stockDeducted) {
-            order.getItems().forEach(item -> honggeService.restoreStock(item.getHonggeId(), item.getQuantity()));
+            order.getItemsInStockLockOrder().forEach(item -> honggeService.restoreStock(item.getHonggeId(), item.getQuantity()));
         }
         return OrderDetailResponse.of(order, depositAccount);
     }

@@ -19,6 +19,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -53,6 +54,8 @@ public class Order {
     @Column(nullable = false, length = 20)
     private OrderStatus status;
 
+    // 관리자 목록처럼 페이징하는 조회는 컬렉션을 JOIN으로 못 가져오므로, 여러 주문의 상품을 IN 쿼리 한 번으로 묶어 가져온다
+    @BatchSize(size = 100)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 

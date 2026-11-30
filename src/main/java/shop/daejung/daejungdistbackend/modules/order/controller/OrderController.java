@@ -4,9 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,12 +57,6 @@ public class OrderController {
     ) {
         String email = extractAuthenticatedEmail(authentication);
         return ResponseEntity.ok(orderService.cancelMyOrder(email, orderNumber, request));
-    }
-
-    // 고객 취소와 관리자 처리가 동시에 들어와 한쪽이 밀리면 500 대신 상태가 바뀌었다고 알린다
-    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<Void> handleConcurrentUpdate() {
-        return ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
     private String extractAuthenticatedEmail(Authentication authentication) {

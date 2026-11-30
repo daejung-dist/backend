@@ -161,6 +161,24 @@ class OrderIntegrationTest {
         assertThat(honggeRepository.findById(hongge.getId()).orElseThrow().getQuantity()).isEqualTo(10);
     }
 
+    @Test
+    void customerCannotUseAdminOrderApi() throws Exception {
+        String orderNumber = createOrder();
+        String userToken = jwtTokenProvider.generateAccessToken(user);
+
+        // 일반 회원이 관리자 API로 남의 주문 목록·계좌를 보거나 자기 주문을 입금 확인 처리하면 안 된다
+        mockMvc.perform(get("/api/v1/admin/orders")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/admin/orders/" + orderNumber + "/confirm-deposit")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+
+        assertThat(orderRepository.findByOrderNumber(orderNumber).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.PENDING_DEPOSIT);
+        assertThat(honggeRepository.findById(hongge.getId()).orElseThrow().getQuantity()).isEqualTo(10);
+    }
+
     private String createOrder() throws Exception {
         String body = """
                 {

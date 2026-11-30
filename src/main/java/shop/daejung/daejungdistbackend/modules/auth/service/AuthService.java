@@ -11,6 +11,7 @@ import shop.daejung.daejungdistbackend.modules.auth.dto.LoginRequest;
 import shop.daejung.daejungdistbackend.modules.auth.dto.SignUpRequest;
 import shop.daejung.daejungdistbackend.modules.auth.security.JwtTokenProvider;
 import shop.daejung.daejungdistbackend.modules.auth.store.RefreshTokenStore;
+import shop.daejung.daejungdistbackend.modules.order.service.OrderService;
 import shop.daejung.daejungdistbackend.modules.support.service.SupportService;
 import shop.daejung.daejungdistbackend.modules.user.domain.User;
 import shop.daejung.daejungdistbackend.modules.user.service.UserService;
@@ -27,6 +28,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final SupportService supportService;
     private final EmailVerificationService emailVerificationService;
+    private final OrderService orderService;
 
     @Transactional
     public User signUp(SignUpRequest request) {
@@ -111,6 +113,11 @@ public class AuthService {
         if (!passwordEncoder.matches(password, user.getPassword())) {
             // 401을 주면 프론트가 토큰 재발급으로 오인하므로 400으로 응답한다
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호가 올바르지 않습니다.");
+        }
+
+        // 탈퇴하면 회원 정보가 바로 지워져 입금 확인·배송·환불 연락을 할 수 없으므로 주문이 끝난 뒤에만 허용한다
+        if (orderService.hasInProgressOrder(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "진행 중인 주문이 있어 탈퇴할 수 없습니다.");
         }
 
         supportService.deleteAllWrittenBy(user.getId());

@@ -19,4 +19,10 @@ public interface HonggeRepository extends JpaRepository<Hongge, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Hongge h set h.quantity = h.quantity + :amount where h.id = :id")
     int increaseQuantity(@Param("id") Long id, @Param("amount") int amount);
+
+    // 엔티티를 고쳐 저장하면 재고 컬럼까지 옛 값으로 덮어써 그 사이 주문으로 바뀐 재고가 사라진다. 정보 컬럼만 바꾼다
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Hongge h set h.name = :name, h.price = :price, h.description = :description where h.id = :id")
+    int updateInfo(@Param("id") Long id, @Param("name") String name, @Param("price") Long price,
+                   @Param("description") String description);
 }
